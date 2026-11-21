@@ -2063,3 +2063,7 @@ msgstr "AUTO"
 msgctxt "#30912"
 msgid "No YouTube add-on (Wtube) to play this trailer"
 msgstr "Aucun addon YouTube (Wtube) pour lire cette bande-annonce"
+
+msgctxt "#30913"
+msgid "Used by « Play all ». The next movie always follows the release order (or the title with « By title »)."
+msgstr "Sert à « Tout lire ». Le film suivant suit toujours l'ordre de sortie (ou le titre avec « Par titre »)."

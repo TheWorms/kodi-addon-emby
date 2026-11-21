@@ -2053,3 +2053,7 @@ msgstr ""
 msgctxt "#30912"
 msgid "No YouTube add-on (Wtube) to play this trailer"
 msgstr ""
+
+msgctxt "#30913"
+msgid "Used by « Play all ». The next movie always follows the release order (or the title with « By title »)."
+msgstr ""

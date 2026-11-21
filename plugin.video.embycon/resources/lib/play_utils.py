@@ -1175,6 +1175,30 @@ def next_in_list(items: list, current_id: str | None) -> dict | None:
     return None
 
 
+def next_movie_order(collection_order: str) -> str:
+    """v1.22.8 : ordre du « film suivant » dans une collection.
+
+    Toujours l'ordre de sortie (la saga dans l'ordre), ou le titre avec
+    « Par titre ». « Du plus récent au plus ancien » ne vaut que pour
+    « Tout lire » : appliqué au film suivant, le premier film d'une saga
+    devenait le dernier et rien ne s'enchaînait.
+    """
+    return "2" if collection_order == "2" else "0"
+
+
+def describe_collection(items: list, count: int = 12) -> str:
+    """v1.22.8 : « Titre (date) » des films de la collection, pour le journal."""
+    parts = []
+    for item in items[:count]:
+        date = str(item.get("PremiereDate") or "")[:10] or str(
+            item.get("ProductionYear") or "?"
+        )
+        parts.append("%s (%s)" % (item.get("Name") or item.get("Id"), date))
+    if len(items) > count:
+        parts.append("... +%d" % (len(items) - count))
+    return ", ".join(parts)
+
+
 def _provider_id(item: dict, provider: str) -> str | None:
     for key, value in (item.get("ProviderIds") or {}).items():
         if str(key).lower() == provider.lower() and value:
@@ -1228,15 +1252,16 @@ def _candidate_boxsets(movie: dict, preferred: str | None = None) -> list[tuple[
 def find_next_movie(movie: dict, preferred_boxset: str | None = None) -> dict | None:
     """v1.17 : film qui suit `movie` dans sa collection, ou None.
 
-    Ordre = reglage « Ordre de lecture d'une collection » (date de sortie
-    croissante par defaut, la saga dans l'ordre).
+    Ordre : date de sortie croissante (la saga dans l'ordre), ou titre si
+    le reglage « Ordre de lecture d'une collection » est « Par titre »
+    (v1.22.8, voir next_movie_order).
     """
     settings = xbmcaddon.Addon()
     if settings.getSetting("next_movie_mode") in ("", "0"):
         log.info("Film suivant : desactive dans les reglages")
         return None
     movie_id = movie.get("Id")
-    order = settings.getSetting("collection_play_order")
+    order = next_movie_order(settings.getSetting("collection_play_order"))
     data_manager = DataManager()
 
     candidates = _candidate_boxsets(movie, preferred_boxset)
@@ -1244,16 +1269,21 @@ def find_next_movie(movie: dict, preferred_boxset: str | None = None) -> dict | 
     for boxset_id, boxset_name in candidates:
         url = build_play_all_url(boxset_id, "BoxSet", False, order)
         result = data_manager.get_content(url)
+        received = (result or {}).get("Items") or []
         items = sort_emby_items(
-            [
-                item
-                for item in (result or {}).get("Items") or []
-                if item.get("Type") == "Movie"
-            ],
+            [item for item in received if item.get("Type") == "Movie"],
             order,
         )
         if not any(item.get("Id") == movie_id for item in items):
             continue
+        # v1.22.8 : la collection telle que triee, pour comprendre un arret
+        log.info(
+            "Film suivant : collection {0}, {1} film(s) sur {2} element(s) : {3}",
+            boxset_id,
+            len(items),
+            len(received),
+            describe_collection(items),
+        )
         next_movie = next_in_list(items, movie_id)
         if next_movie is None:
             log.info("Film suivant : dernier film de la collection {0}", boxset_id)
