@@ -1052,7 +1052,7 @@ def play_file(
         and not random_session.is_random(result.get("Id"))
     ):
         try:
-            next_episode = find_next_movie(result)
+            next_episode = find_next_movie(result, play_info.get("collection_id") or None)
         except Exception as err:
             log.error("Film suivant : recherche impossible ({0})", err)
             next_episode = None
@@ -1182,20 +1182,35 @@ def _provider_id(item: dict, provider: str) -> str | None:
     return None
 
 
-def _candidate_boxsets(movie: dict) -> list[tuple[str, str]]:
+def order_candidates(preferred: str | None, context_id: str | None, others: list) -> list:
+    """v1.22.7 : ordre des collections a essayer, sans doublon.
+
+    La collection de l'enchainement en cours passe en premier : le film 2
+    lance par « film suivant » cherche sa suite dans la collection du film 1,
+    meme si une autre collection a ete parcourue entre-temps.
+    """
+    ordered: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for boxset_id, name in [(preferred, ""), (context_id, "")] + list(others):
+        if boxset_id and boxset_id not in seen:
+            seen.add(boxset_id)
+            ordered.append((boxset_id, name))
+    return ordered
+
+
+def _candidate_boxsets(movie: dict, preferred: str | None = None) -> list[tuple[str, str]]:
     """Collections susceptibles de contenir ce film, la plus probable d'abord.
 
+    0. v1.22.7 : la collection de l'enchainement en cours (film suivant) ;
     1. la derniere collection parcourue (le film a ete lance depuis son
        contenu) — memorisee par get_content ;
     2. la collection TMDb du film (ProviderIds.TmdbCollection), retrouvee
        parmi les collections du serveur (AnyProviderIdEquals).
-    Les collections creees a la main ne sont trouvees que par le cas 1.
+    Les collections creees a la main ne sont trouvees que par les cas 0 et 1.
     """
-    candidates: list[tuple[str, str]] = []
+    others: list[tuple[str, str]] = []
     home_window = HomeWindow()
     context_id = home_window.get_property("embycon_last_boxset_id")
-    if context_id:
-        candidates.append((context_id, ""))
 
     tmdb_collection = _provider_id(movie, "TmdbCollection")
     if tmdb_collection:
@@ -1205,13 +1220,12 @@ def _candidate_boxsets(movie: dict) -> list[tuple[str, str]]:
         )
         result = DataManager().get_content(url)
         for boxset in (result or {}).get("Items") or []:
-            boxset_id = boxset.get("Id")
-            if boxset_id and boxset_id != context_id:
-                candidates.append((boxset_id, boxset.get("Name") or ""))
-    return candidates
+            if boxset.get("Id"):
+                others.append((boxset.get("Id"), boxset.get("Name") or ""))
+    return order_candidates(preferred, context_id, others)
 
 
-def find_next_movie(movie: dict) -> dict | None:
+def find_next_movie(movie: dict, preferred_boxset: str | None = None) -> dict | None:
     """v1.17 : film qui suit `movie` dans sa collection, ou None.
 
     Ordre = reglage « Ordre de lecture d'une collection » (date de sortie
@@ -1225,7 +1239,7 @@ def find_next_movie(movie: dict) -> dict | None:
     order = settings.getSetting("collection_play_order")
     data_manager = DataManager()
 
-    candidates = _candidate_boxsets(movie)
+    candidates = _candidate_boxsets(movie, preferred_boxset)
     log.info("Film suivant : collections candidates {0}", [c[0] for c in candidates])
     for boxset_id, boxset_name in candidates:
         url = build_play_all_url(boxset_id, "BoxSet", False, order)
@@ -1250,6 +1264,8 @@ def find_next_movie(movie: dict) -> dict | None:
             )
             boxset_name = (boxset or {}).get("Name") or ""
         next_movie["CollectionName"] = boxset_name
+        # v1.22.7 : transmise au film suivant (voir order_candidates)
+        next_movie["CollectionId"] = boxset_id
         log.info(
             "Film suivant : {0} (collection {1})", next_movie.get("Name"), boxset_name
         )
@@ -1638,6 +1654,30 @@ def external_subs(
             list_item.setSubtitles([selected_sub])
 
 
+def repeat_to_turn_off(repeat_all: bool, repeat_one: bool) -> bool:
+    """v1.22.7 : la repetition de Kodi est-elle active ?"""
+    return bool(repeat_all) or bool(repeat_one)
+
+
+def _turn_kodi_repeat_off() -> None:
+    """v1.22.7 : une lecture EmbyCon ne se repete jamais.
+
+    La repetition de Kodi (bouton du menu de lecture, gardee d'une session a
+    l'autre) relancait le film a sa fin : au dernier film d'une collection la
+    lecture « repartait », et entre deux films elle concurrencait le film
+    suivant lance par EmbyCon.
+    """
+    try:
+        if repeat_to_turn_off(
+            xbmc.getCondVisibility("Playlist.IsRepeat"),
+            xbmc.getCondVisibility("Playlist.IsRepeatOne"),
+        ):
+            xbmc.executebuiltin("PlayerControl(RepeatOff)")
+            log.info("Lecture : repetition de Kodi desactivee (elle relancait le film a la fin)")
+    except Exception as err:
+        log.debug("Repetition de Kodi : {0}", err)
+
+
 def held_position(play_data: dict, play_time: float) -> float:
     """Position a envoyer au serveur : le point de reprise tant qu'il n'est
     pas atteint (moins une marge d'une minute), la vraie position ensuite."""
@@ -1843,6 +1883,8 @@ def prompt_for_stop_actions(item_id: str, data: dict) -> None:
         play_info["item_id"] = next_item_id
         play_info["auto_resume"] = "-1"
         play_info["force_transcode"] = False
+        if next_episode.get("CollectionId"):
+            play_info["collection_id"] = next_episode.get("CollectionId")
         send_event_notification("embycon_play_action", play_info)
         return
 
@@ -2237,6 +2279,7 @@ class PlaybackMonitorService(xbmc.Player):
         if play_data is None:
             return
         apply_intelligent_subtitle(play_data)
+        _turn_kodi_repeat_off()
         log.debug("onAVStarted: ActivateWindow(fullscreenvideo)")
         xbmc.executebuiltin("ActivateWindow(fullscreenvideo)")
 

@@ -278,6 +278,9 @@ class PlayNextDialog(xbmcgui.WindowXMLDialog):
             play_info["item_id"] = next_item_id
             play_info["auto_resume"] = "-1"
             play_info["force_transcode"] = False
+            # v1.22.7 : le film suivant garde la collection de l'enchainement
+            if self.episode_info is not None and self.episode_info.get("CollectionId"):
+                play_info["collection_id"] = self.episode_info.get("CollectionId")
             send_event_notification("embycon_play_action", play_info)
 
         if self.auto_close_thread is not None:

@@ -559,7 +559,9 @@ def process_directory(
         )
         if progress is not None:
             progress.close()
-        params["media_type"] = "Episodes"
+        # v1.22.7 : « Season » et non « Episodes » -> le tri « Saisons et
+        # episodes » s'applique aussi quand la serie s'ouvre sur ses episodes
+        params["media_type"] = "Season"
         get_content(season_url, params)
         return None
 
@@ -581,7 +583,9 @@ def process_directory(
         )
         if progress is not None:
             progress.close()
-        params["media_type"] = "Episodes"
+        # v1.22.7 : « Season » et non « Episodes » -> le tri « Saisons et
+        # episodes » s'applique aussi quand la serie s'ouvre sur ses episodes
+        params["media_type"] = "Season"
         get_content(season_url, params)
         return None
 
