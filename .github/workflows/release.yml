@@ -1,0 +1,40 @@
+name: Release
+
+# Crée la release GitHub quand un tag vX.Y.Z est poussé (release-addon.sh
+# pousse ce tag) : zip installable de l'addon + notes générées.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release GitHub avec le zip de l'addon
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond à addon.xml
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "version=\"$version\"" plugin.video.embycon/addon.xml || {
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version d'addon.xml"
+            exit 1
+          }
+
+      - name: Construire le zip installable
+        run: git archive --format=zip -o "plugin.video.embycon-${GITHUB_REF_NAME#v}.zip" HEAD plugin.video.embycon
+
+      - name: Créer la release (ou y ajouter le zip si elle existe déjà)
+        run: |
+          zip="plugin.video.embycon-${GITHUB_REF_NAME#v}.zip"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$zip" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
