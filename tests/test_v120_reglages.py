@@ -198,7 +198,7 @@ def test_sept_menus() -> None:
         "lecture", "enchainements", "listes", "fiches", "hasard", "serveur", "avance"
     ]
     visibles = [s for s in racine.iter("setting") if s.findtext("visible") != "false"]
-    assert len(visibles) == 97  # v1.22.1 : collections deja vues masquees
+    assert len(visibles) == 98  # v1.22.9 : enchainement des listes de lecture
 
 
 # --- v1.20.2 : films d'une collection, du plus ancien au plus recent --------

@@ -393,7 +393,23 @@
 					</control>
 				</setting>
 			</group>
-			<group id="4" label="30864">
+			<group id="4" label="30916">
+				<setting id="playlist_next_mode" type="integer" label="30914" help="30915">
+					<level>0</level>
+					<default>2</default>
+					<constraints>
+						<options>
+							<option label="30568">0</option>
+							<option label="30600">1</option>
+							<option label="30601">2</option>
+						</options>
+					</constraints>
+					<control type="list" format="string">
+						<heading>30914</heading>
+					</control>
+				</setting>
+			</group>
+			<group id="5" label="30864">
 				<setting id="auto_refresh_after_playback" type="boolean" label="30696" help="30697">
 					<level>0</level>
 					<default>true</default>

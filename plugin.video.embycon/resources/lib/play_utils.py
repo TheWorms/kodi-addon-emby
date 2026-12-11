@@ -10,6 +10,7 @@ from datetime import timedelta
 import json
 import os
 import base64
+import random
 import time
 
 from .simple_logging import SimpleLogging
@@ -33,6 +34,12 @@ from .picture_viewer import PictureViewer
 from .tracking import timer
 from .skip_intro_dialog import SkipIntroMonitor, SkipCreditsMonitor
 from .sort_options import sort_emby_items
+from .playlists import (
+    CONTEXT_PROPERTY as PLAYLIST_CONTEXT,
+    PLAYLIST_STRING,
+    next_in_playlist,
+    playlist_items_url,
+)
 from . import random_session
 from .transcode_check import check_transcode_later, decision_line
 from .track_menu import choose_track
@@ -73,7 +80,11 @@ def build_play_all_url(
     - Collection : uniquement le lisible (films, episodes, videos), dans
       l'ordre du reglage (date de sortie croissante par defaut).
     - Aleatoire : tri Random cote serveur, quel que soit le conteneur.
+    - v1.22.9 : playlist -> /Playlists/{Id}/Items (ordre de la playlist) ;
+      son aleatoire est fait cote client (voir play_file).
     """
+    if parent_type == "Playlist":
+        return playlist_items_url(parent_id, "Chapters,")
     parts = [
         "{server}/emby/Users/{userid}/items",
         "?ParentId=" + parent_id,
@@ -748,6 +759,9 @@ def play_file(
         # renvoyer l'ordre d'affichage propre a la collection)
         if result_type == "BoxSet" and not shuffle:
             items = sort_emby_items(items, settings.getSetting("collection_play_order"))
+        if result_type == "Playlist" and shuffle:
+            items = list(items)
+            random.shuffle(items)
         log.info(
             "Tout lire : {0} element(s), aleatoire={1}", len(items), shuffle
         )
@@ -1041,13 +1055,32 @@ def play_file(
     if playback_type == "2":
         check_transcode_later(item_id, selected_media_source, result.get("Name", ""))
 
-    next_episode = get_next_episode(result)
+    # v1.22.9 : element lance depuis une liste de lecture -> le suivant est
+    # celui de la liste, dans son ordre (prioritaire sur l'episode suivant et
+    # le film suivant d'une collection) ; rien apres le dernier element
+    in_playlist = False
+    next_episode = None
+    if not random_session.is_random(result.get("Id")):
+        try:
+            in_playlist, next_episode = find_next_in_playlist(
+                result,
+                play_info.get("playlist_id") or None,
+                play_info.get("playlist_item_id") or None,
+            )
+        except Exception as err:
+            log.error("Liste de lecture : recherche du suivant impossible ({0})", err)
+            in_playlist, next_episode = False, None
+    if in_playlist:
+        data["next_source"] = "playlist"
+    else:
+        next_episode = get_next_episode(result)
     # v1.17 : film suivant d'une collection (meme mecanique que l'episode
     # suivant : dialogue en fin de film, ou enchainement automatique)
     # v1.21.0 : pas de « film suivant » de collection pour un film au hasard
     # (sa suite est geree par random_session)
     if (
-        next_episode is None
+        not in_playlist
+        and next_episode is None
         and result.get("Type") == "Movie"
         and not random_session.is_random(result.get("Id"))
     ):
@@ -1069,7 +1102,7 @@ def play_file(
         next_episode["art"] = next_epp_art
 
     data["next_episode"] = next_episode
-    if result.get("Type") == "Episode":
+    if result.get("Type") == "Episode" and not in_playlist:
         send_next_episode_details(result, next_episode)
     return None
 
@@ -1163,6 +1196,16 @@ def get_next_episode(item: dict) -> dict | None:
             return item
 
     return None
+
+
+def playlist_chain_info(next_item: dict | None) -> dict:
+    """v1.22.9 : ce que l'element suivant transmet pour continuer la liste."""
+    if not next_item or not next_item.get("PlaylistId"):
+        return {}
+    info = {"playlist_id": next_item.get("PlaylistId")}
+    if next_item.get("PlaylistItemId"):
+        info["playlist_item_id"] = next_item.get("PlaylistItemId")
+    return info
 
 
 def next_in_list(items: list, current_id: str | None) -> dict | None:
@@ -1303,6 +1346,52 @@ def find_next_movie(movie: dict, preferred_boxset: str | None = None) -> dict | 
 
     log.info("Film suivant : aucune collection trouvee pour {0}", movie_id)
     return None
+
+
+def find_next_in_playlist(
+    item: dict, playlist_id: str | None = None, playlist_item_id: str | None = None
+) -> tuple[bool, dict | None]:
+    """v1.22.9 : (lance depuis une liste de lecture ?, element suivant ou None).
+
+    La liste est celle de l'enchainement en cours (playlist_id), sinon la
+    derniere ouverte dans la fenetre Videos. Reglage « À la fin d'un élément
+    d'une liste de lecture » sur « Ne rien faire » : (False, None), la suite
+    reste celle d'avant (episode suivant, film suivant d'une collection).
+    """
+    settings = xbmcaddon.Addon()
+    if settings.getSetting("playlist_next_mode") in ("", "0"):
+        return False, None
+    playlist_id = playlist_id or HomeWindow().get_property(PLAYLIST_CONTEXT)
+    if not playlist_id:
+        return False, None
+    data_manager = DataManager()
+    result = data_manager.get_content(playlist_items_url(playlist_id))
+    items = (result or {}).get("Items") or []
+    present, following, position = next_in_playlist(
+        items, item.get("Id"), playlist_item_id
+    )
+    if not present:
+        return False, None
+    if following is None:
+        log.info(
+            "Liste de lecture : {0} est le dernier element ({1}/{1})",
+            item.get("Name"),
+            len(items),
+        )
+        return True, None
+    playlist = data_manager.get_content(
+        "{server}/emby/Users/{userid}/Items/%s?format=json" % playlist_id
+    )
+    following["PlaylistId"] = playlist_id
+    following["PlaylistName"] = (playlist or {}).get("Name") or ""
+    log.info(
+        "Liste de lecture « {0} » : suivant {1} ({2}/{3})",
+        following["PlaylistName"],
+        following.get("Name"),
+        position + 2,
+        len(items),
+    )
+    return True, following
 
 
 def send_next_episode_details(item: dict, next_episode: dict | None) -> None:
@@ -1836,7 +1925,11 @@ def prompt_for_stop_actions(item_id: str, data: dict) -> None:
     # v1.20.0 : meme logique pour les episodes (« À la fin d'un épisode »),
     # qui remplace « À l'arrêt après X %, lancer l'épisode suivant ».
     next_auto = next_episode is not None and not data.get("next_handled", False)
-    if item_type == "Movie":
+    from_playlist = data.get("next_source") == "playlist"
+    if from_playlist:
+        # v1.22.9 : element d'une liste de lecture, quel que soit son type
+        next_auto = next_auto and settings.getSetting("playlist_next_mode") in ("1", "2")
+    elif item_type == "Movie":
         next_auto = next_auto and settings.getSetting("next_movie_mode") in ("1", "2")
     elif item_type == "Episode":
         next_auto = next_auto and settings.getSetting("next_episode_mode") in ("1", "2")
@@ -1893,7 +1986,7 @@ def prompt_for_stop_actions(item_id: str, data: dict) -> None:
     if random_session.handle_stop(item_id, percenatge_complete):
         return
 
-    if item_type in ("Movie", "Episode") and next_episode is not None:
+    if (item_type in ("Movie", "Episode") or from_playlist) and next_episode is not None:
         log.info(
             "{0} suivant : fin a {1} %, enchainement={2} (deja traite={3})",
             item_type,
@@ -1904,8 +1997,12 @@ def prompt_for_stop_actions(item_id: str, data: dict) -> None:
     if next_auto and percenatge_complete >= NEXT_MOVIE_AUTO_PERCENT:
         next_item_id = next_episode.get("Id")
         log.info("{0} suivant (automatique) : {1}", item_type, next_episode.get("Name"))
+        if from_playlist:
+            heading = next_episode.get("PlaylistName") or string_load(PLAYLIST_STRING)
+        else:
+            heading = string_load(30572 if item_type == "Movie" else NEXT_EPISODE_STRING)
         xbmcgui.Dialog().notification(
-            string_load(30572 if item_type == "Movie" else NEXT_EPISODE_STRING),
+            heading,
             next_episode.get("Name") or "",
             icon="special://home/addons/plugin.video.embycon/icon-addon.png",
         )
@@ -1915,6 +2012,7 @@ def prompt_for_stop_actions(item_id: str, data: dict) -> None:
         play_info["force_transcode"] = False
         if next_episode.get("CollectionId"):
             play_info["collection_id"] = next_episode.get("CollectionId")
+        play_info.update(playlist_chain_info(next_episode))
         send_event_notification("embycon_play_action", play_info)
         return
 

@@ -285,6 +285,12 @@ CATS = [
          "0", [opt(0, "Oldest to newest", "Du plus ancien au plus récent"), opt(1, "Newest to oldest", "Du plus récent au plus ancien"),
                opt(2, "By title", "Par titre")]),
   ]),
+  (("Playlists", "Listes de lecture"), [
+   ilist("playlist_next_mode", "At the end of an item from a playlist", "À la fin d'un élément d'une liste de lecture",
+         "For an item started from a playlist: the next one follows, in the order of the playlist. Offer: a window announces it before the end.",
+         "Pour un élément lancé depuis une liste de lecture : le suivant s'enchaîne, dans l'ordre de la liste. Proposer : une fenêtre l'annonce avant la fin.",
+         "2", NEXT),
+  ]),
   (("After playback", "Après la lecture"), [
    bool_("auto_refresh_after_playback", "Update the list when coming back", "Mettre à jour la liste en revenant",
          "Refreshes the displayed list (watched, unwatched, resume) when playback stops.",

@@ -17,6 +17,7 @@ import xbmcgui
 import xbmc
 
 from .downloadutils import DownloadUtils, save_user_details, load_user_details
+from .playlists import playlists_list_url
 from .kodi_utils import add_menu_directory_item, HomeWindow
 from .simple_logging import SimpleLogging
 from .translation import string_load
@@ -1683,7 +1684,8 @@ def get_playlist_path(view_info: dict[str, object]) -> str:
     params["Fields"] = "{field_filters}"
     params["ImageTypeLimit"] = 1
 
-    path = get_emby_url("{server}/emby/Users/{userid}/Items", params)
+    # v1.22.9 : requete recursive filtree sur Playlist (voir playlists.py)
+    path = playlists_list_url(get_emby_url("{server}/emby/Users/{userid}/Items", params))
     return "%s?url=%s&mode=GET_CONTENT&media_type=playlists" % (
         sys.argv[0],
         urllib.parse.quote(path),

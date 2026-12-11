@@ -43,6 +43,16 @@ from .sort_options import (
 )
 from .collection_dates import apply_collection_dates
 from .watched_filter import drop_watched, hide_in_widget
+from .playlists import (
+    CONTEXT_PROPERTY as PLAYLIST_CONTEXT,
+    context_after_listing,
+    keep_folder,
+    library_id_from_url,
+    playlist_items_url,
+    playlists_library_id,
+    playlists_list_url,
+    probe_playlists,
+)
 
 log = SimpleLogging(__name__)
 
@@ -121,6 +131,20 @@ def get_content(url: str, params: dict[str, str]) -> int:
         content_type,
         view_type,
     )
+
+    # v1.22.9 : liste des playlists -> requete corrigee, y compris pour un
+    # raccourci du skin enregistre avec l'ancienne URL
+    if media_type == "playlists":
+        url = _resolve_playlists_url(url)
+    # v1.22.9 : liste de lecture ouverte -> ses elements s'enchainent ;
+    # un autre contenu ouvert dans la fenetre Videos annule cet enchainement
+    action, playlist_id = context_after_listing(
+        media_type, xbmc.getCondVisibility("Window.IsActive(videos)"), url
+    )
+    if action == "set" and playlist_id:
+        HomeWindow().set_property(PLAYLIST_CONTEXT, playlist_id)
+    elif action == "clear":
+        HomeWindow().clear_property(PLAYLIST_CONTEXT)
 
     # EmbyCon FR: tri cote serveur par mediatheque (Films / Series / Collections).
     # Applique uniquement si l'URL ne porte pas deja de SortBy explicite (parcours
@@ -270,6 +294,9 @@ def get_content(url: str, params: dict[str, str]) -> int:
     if re.search(r"IsPlayed=false", url, flags=re.IGNORECASE):
         dir_items = [gi for gi in dir_items if gi.play_count == 0]
 
+    if media_type == "playlists":
+        log.info("Playlists : {0} affichee(s)", len(dir_items))
+
     if hide_watched_sets:
         before = len(dir_items)
         dir_items = drop_watched(dir_items)
@@ -393,6 +420,44 @@ def get_content(url: str, params: dict[str, str]) -> int:
         progress.close()
 
     return len(dir_items)
+
+
+def _resolve_playlists_url(url: str) -> str:
+    """v1.22.9 : URL de la liste des playlists qui marche sur ce serveur.
+
+    La requete recursive d'abord ; si elle ne renvoie rien, chaque autre
+    facon est essayee et notee dans le journal (version du serveur, vues de
+    l'utilisateur, ce que renvoie chaque essai), la premiere qui trouve des
+    playlists est gardee.
+    """
+    library_id = library_id_from_url(url)
+    first = playlists_list_url(url)
+    data_manager = DataManager()
+    result = data_manager.get_content(first) or {}
+    received = len(result.get("Items") or [])
+    if received:
+        log.info("Playlists : {0} recue(s) du serveur (essai recursive)", received)
+        return first
+    info = data_manager.get_content("{server}/emby/System/Info/Public?format=json") or {}
+    log.info("Playlists : aucune en requete recursive, serveur Emby {0}", info.get("Version"))
+    views = data_manager.get_content("{server}/emby/Users/{userid}/Views?format=json")
+    for view in (views or {}).get("Items") or []:
+        log.info(
+            "Playlists, vue : {0} type={1} collection={2} id={3}",
+            view.get("Name"),
+            view.get("Type"),
+            view.get("CollectionType"),
+            view.get("Id"),
+        )
+    library_id = playlists_library_id(views) or library_id
+    chosen, report = probe_playlists(data_manager.get_content, library_id)
+    for line in report:
+        log.info("Playlists, {0}", line)
+    if chosen is None:
+        log.info("Playlists : aucun essai ne trouve de playlist")
+        return first
+    log.info("Playlists : essai {0} retenu", chosen)
+    return playlists_list_url(url, chosen, library_id)
 
 
 def get_library_server_sort(
@@ -682,6 +747,10 @@ def process_directory(
                     + "&format=json"
                 )
 
+            elif item_details.item_type == "Playlist":
+                # v1.22.9 : contenu d'une playlist, dans son ordre
+                u = playlist_items_url(item_details.id)
+
             else:
                 u = "".join(
                     [
@@ -696,7 +765,11 @@ def process_directory(
 
             default_sort = item_details.item_type == "Playlist"
 
-            if show_empty_folders or item_details.recursive_item_count != 0:
+            if keep_folder(
+                item_details.item_type,
+                item_details.recursive_item_count,
+                show_empty_folders,
+            ):
                 gui_item = add_gui_item(
                     u, item_details, display_options, default_sort=default_sort
                 )

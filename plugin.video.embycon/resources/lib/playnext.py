@@ -33,6 +33,13 @@ def next_trigger_time(
     if not play_data or play_data.get("next_episode") is None:
         return 0
     item_type = play_data.get("item_type")
+    # v1.22.9 : element d'une liste de lecture (reglage propre, memes delais)
+    if play_data.get("next_source") == "playlist":
+        if settings.getSetting("playlist_next_mode") != "1":
+            return 0
+        if item_type == "Movie":
+            return _movie_trigger(play_data, settings, duration)
+        return _int(settings.getSetting("play_next_trigger_time"))
     if item_type == "Episode":
         if settings.getSetting("next_episode_mode") != "1":
             return 0
@@ -40,13 +47,18 @@ def next_trigger_time(
     if item_type == "Movie":
         if settings.getSetting("next_movie_mode") != "1":
             return 0
-        credits_start = play_data.get("credits_start") or 0
-        if credits_start > 0 and duration > 0:
-            remaining = duration - credits_start / 10000000.0
-            if remaining > 0:
-                return remaining
-        return _int(settings.getSetting("next_movie_trigger_time"))
+        return _movie_trigger(play_data, settings, duration)
     return 0
+
+
+def _movie_trigger(play_data: dict, settings: xbmcaddon.Addon, duration: float) -> float:
+    """Film : au marqueur de generique s'il existe, sinon le delai reglé."""
+    credits_start = play_data.get("credits_start") or 0
+    if credits_start > 0 and duration > 0:
+        remaining = duration - credits_start / 10000000.0
+        if remaining > 0:
+            return remaining
+    return _int(settings.getSetting("next_movie_trigger_time"))
 
 
 def _int(value: str) -> int:
@@ -190,6 +202,16 @@ class PlayNextDialog(xbmcgui.WindowXMLDialog):
             season_name = str(self.episode_info.get("ProductionYear") or "")
             epp_season_number = string_load(30572)
 
+        # v1.22.9 : suivant d'une liste de lecture -> nom de la liste en titre
+        if self.episode_info.get("PlaylistId"):
+            playlist_name = self.episode_info.get("PlaylistName") or string_load(30917)
+            if self.episode_info.get("Type") == "Episode":
+                season_name = "%s · %s" % (series_name, season_name)
+            else:
+                season_name = str(self.episode_info.get("ProductionYear") or "")
+                epp_season_number = string_load(30917)
+            series_name = playlist_name
+
         rating = self.episode_info.get("CommunityRating")
         if rating:
             next_epp_name += " (%s)" % (rating,)
@@ -281,6 +303,11 @@ class PlayNextDialog(xbmcgui.WindowXMLDialog):
             # v1.22.7 : le film suivant garde la collection de l'enchainement
             if self.episode_info is not None and self.episode_info.get("CollectionId"):
                 play_info["collection_id"] = self.episode_info.get("CollectionId")
+            # v1.22.9 : et la liste de lecture de l'enchainement
+            if self.episode_info is not None and self.episode_info.get("PlaylistId"):
+                play_info["playlist_id"] = self.episode_info.get("PlaylistId")
+                if self.episode_info.get("PlaylistItemId"):
+                    play_info["playlist_item_id"] = self.episode_info.get("PlaylistItemId")
             send_event_notification("embycon_play_action", play_info)
 
         if self.auto_close_thread is not None:

@@ -2057,3 +2057,19 @@ msgstr ""
 msgctxt "#30913"
 msgid "Used by « Play all ». The next movie always follows the release order (or the title with « By title »)."
 msgstr ""
+
+msgctxt "#30914"
+msgid "At the end of an item from a playlist"
+msgstr ""
+
+msgctxt "#30915"
+msgid "For an item started from a playlist: the next one follows, in the order of the playlist. Offer: a window announces it before the end."
+msgstr ""
+
+msgctxt "#30916"
+msgid "Playlists"
+msgstr ""
+
+msgctxt "#30917"
+msgid "Playlist"
+msgstr ""

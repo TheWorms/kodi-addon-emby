@@ -2067,3 +2067,19 @@ msgstr "Aucun addon YouTube (Wtube) pour lire cette bande-annonce"
 msgctxt "#30913"
 msgid "Used by « Play all ». The next movie always follows the release order (or the title with « By title »)."
 msgstr "Sert à « Tout lire ». Le film suivant suit toujours l'ordre de sortie (ou le titre avec « Par titre »)."
+
+msgctxt "#30914"
+msgid "At the end of an item from a playlist"
+msgstr "À la fin d'un élément d'une liste de lecture"
+
+msgctxt "#30915"
+msgid "For an item started from a playlist: the next one follows, in the order of the playlist. Offer: a window announces it before the end."
+msgstr "Pour un élément lancé depuis une liste de lecture : le suivant s'enchaîne, dans l'ordre de la liste. Proposer : une fenêtre l'annonce avant la fin."
+
+msgctxt "#30916"
+msgid "Playlists"
+msgstr "Listes de lecture"
+
+msgctxt "#30917"
+msgid "Playlist"
+msgstr "Liste de lecture"

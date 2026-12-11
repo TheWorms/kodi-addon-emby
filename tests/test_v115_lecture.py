@@ -63,10 +63,14 @@ def test_collection_ordre_decroissant_et_nom() -> None:
 
 
 def test_lecture_aleatoire_pour_tous_les_conteneurs() -> None:
-    for parent_type in ("BoxSet", "Season", "Playlist"):
+    for parent_type in ("BoxSet", "Season"):
         url = build_play_all_url("abc", parent_type, True, "0")
         assert "SortBy=Random" in url
         assert "SortOrder" not in url
+    # v1.22.9 : playlist -> point d'acces dedie, aleatoire fait cote client
+    url = build_play_all_url("abc", "Playlist", True, "0")
+    assert url.startswith("{server}/emby/Playlists/abc/Items?UserId={userid}")
+    assert "SortBy" not in url
 
 
 def test_saison_garde_l_ordre_serveur() -> None:
