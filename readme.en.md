@@ -5,7 +5,7 @@
 # EmbyCon — French edition · `kodi-addon-emby`
 
 <!-- version:auto -->
-**Version : 1.22.8**
+**Version : 1.22.9**
 <!-- /version:auto -->
 
 [Français](README.md) · **English**
