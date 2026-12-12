@@ -194,3 +194,22 @@ def next_in_playlist(
         return False, None, -1
     following = items[position + 1] if position + 1 < len(items) else None
     return True, following, position
+
+
+# v1.22.10 : type de contenu Kodi du contenu d'une liste de lecture
+_CONTENT_BY_TYPE = {
+    "Episode": "episodes",
+    "MusicVideo": "musicvideos",
+    "Audio": "songs",
+}
+
+
+def playlist_content_type(detected_type: str | None) -> str:
+    """Type de contenu a declarer a Kodi pour le contenu d'une liste.
+
+    Une liste melangee (films et episodes) n'avait aucun type : le skin
+    n'offrait alors que sa liste « fichiers », sans note ni marque « vu ».
+    Elle est declaree comme des films (vues Liste, Affiches... avec note et
+    statut vu) ; une liste d'episodes, de clips ou de musique garde son type.
+    """
+    return _CONTENT_BY_TYPE.get(str(detected_type or ""), "movies")

@@ -48,6 +48,7 @@ from .playlists import (
     context_after_listing,
     keep_folder,
     library_id_from_url,
+    playlist_content_type,
     playlist_items_url,
     playlists_library_id,
     playlists_list_url,
@@ -370,6 +371,17 @@ def get_content(url: str, params: dict[str, str]) -> int:
             list_item.setArt(art)
             log.debug("ADDING NEXT ListItem: {0} - {1}", u, list_item)
             dir_items.append(GuiItem(url=u, list_item=list_item, is_folder=True))
+
+    # v1.22.10 : contenu d'une liste de lecture -> type de contenu d'apres
+    # ses elements (note et statut vu visibles dans les vues du skin)
+    if media_type == "playlist" and dir_items:
+        content_type = playlist_content_type(detected_type)
+        log.info(
+            "Liste de lecture : {0} element(s), type {1} -> contenu {2}",
+            len(dir_items),
+            detected_type,
+            content_type,
+        )
 
     # set the Kodi content type
     if content_type:

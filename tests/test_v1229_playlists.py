@@ -342,3 +342,22 @@ def test_resolution_directe_si_la_requete_recursive_marche(monkeypatch) -> None:
     monkeypatch.setattr(df, "DataManager", Donnees)
     url = df._resolve_playlists_url(ANCIENNE)
     assert url == playlists.playlists_list_url(ANCIENNE)
+
+
+# --- v1.22.10 : note et statut vu dans le contenu d'une liste ------------
+
+def test_type_de_contenu_d_une_liste() -> None:
+    # liste melangee : declaree comme des films (vues avec note et « vu »)
+    assert playlists.playlist_content_type("mixed") == "movies"
+    assert playlists.playlist_content_type("Movie") == "movies"
+    assert playlists.playlist_content_type("Video") == "movies"
+    assert playlists.playlist_content_type(None) == "movies"
+    assert playlists.playlist_content_type("Episode") == "episodes"
+    assert playlists.playlist_content_type("MusicVideo") == "musicvideos"
+    assert playlists.playlist_content_type("Audio") == "songs"
+
+
+def test_type_de_contenu_branche() -> None:
+    contenu = (RACINE / "resources/lib/dir_functions.py").read_text(encoding="utf-8")
+    assert 'if media_type == "playlist" and dir_items:\n        content_type = playlist_content_type(detected_type)' in contenu
+    assert contenu.index("playlist_content_type(detected_type)") < contenu.index("xbmcplugin.setContent(pluginhandle, content_type)")
