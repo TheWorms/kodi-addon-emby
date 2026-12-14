@@ -33,21 +33,36 @@ Extension Kodi pour parcourir et lire la médiathèque d'un serveur **[Emby](htt
 
 ## Journal des versions
 
-### 1.22 · version actuelle
+<details open>
+<summary><b>1.22</b> · version actuelle — listes de lecture, pistes automatiques, film suivant d'une collection, reprise</summary>
 
 **Lecture**
 
 - **Pistes automatiques en lecture réduite** — quand la vidéo est transcodée (connexion ou matériel), l'audio et les sous-titres sont choisis d'après vos langues, avec les mêmes règles qu'en lecture directe. Réglage *Lecture → Audio et sous-titres → Pistes d'une lecture réduite* : *Automatique* ou *Me demander*.
 - **Menu des pistes au style du clic droit** — le choix automatique est déjà sélectionné et marqué *AUTO* ; Retour le conserve.
 - **Diagnostic de la qualité automatique** — le journal de Kodi indique pour chaque lecture la vidéo, la limite de débit et la décision du serveur ; une notification prévient si le serveur transcode trop lentement.
+- **Reprise au point d'arrêt** — un film repris démarre directement là où il s'était arrêté ; la reprise d'une lecture réduite est fiabilisée, et le point de reprise n'est plus perdu si la lecture échoue.
+- **Bandes-annonces YouTube** — lues par l'extension Wtube.
+
+**Enchaînements**
+
+- **Film suivant d'une collection** — la suite reste dans la collection du premier film, toujours dans l'ordre de sortie de la saga (ou par titre), et s'arrête après le dernier film ; la répétition de Kodi ne relance plus le film à la fin.
+- **Listes de lecture** — un élément lancé depuis une liste de lecture enchaîne le suivant de la liste, jusqu'au dernier. Réglage *Enchaînements → Listes de lecture* : *Ne rien faire*, *Proposer le suivant, puis l'enchaîner* ou *Enchaîner sans demander*.
 
 **Listes**
 
+- **Listes de lecture** — visibles depuis les bibliothèques comme depuis un raccourci du skin, dans leur ordre de création, avec la note et le statut vu de chaque film ou épisode ; *Tout lire* et l'aléatoire fonctionnent dessus. Le curseur revient sur le dernier élément lu, ou sur le suivant s'il a été lu jusqu'au bout.
 - **Collections déjà vues masquées** — option *Listes et tri → Contenu → Masquer les collections déjà vues dans les widgets*.
+- **Tri des épisodes** — une série qui s'ouvre directement sur ses épisodes (depuis un widget notamment) suit le tri *Saisons et épisodes* comme les autres.
 
 **Corrections**
 
 - Plus de gel de Kodi en revenant d'un film lancé depuis une recherche : les résultats reviennent sans rouvrir le clavier, et Retour ne mène plus à l'explorateur.
+- **Film au hasard** — le film en cours est arrêté avant le tirage ; Kodi ne se fige plus si ce film se terminait pendant que la fiche était ouverte.
+- **Bouton « Passer »** — disparaît dès l'arrêt du film.
+- **Connexion temps réel** — respecte le réglage de vérification du certificat du serveur.
+
+</details>
 
 <details>
 <summary><b>1.21</b> · film au hasard, bouton Passer, nouvelle icône, retour d'un film</summary>
@@ -78,7 +93,7 @@ Extension Kodi pour parcourir et lire la médiathèque d'un serveur **[Emby](htt
 - **Sous-titres forcés** — affichés automatiquement dans votre langue (dialogues étrangers, panneaux).
 - **Tris et vues** — un tri par défaut pour chaque type de liste, widget « Collections - Ajouts récents », et la vue choisie (liste, affiches, vignettes…) retenue pour chaque catégorie.
 - **Réglages simplifiés** — sous-réglages affichés seulement quand ils servent, doublons fusionnés ; qualité automatique fiabilisée.
-- **Cache des listes en base SQLite + ETag** — la navigation consomme quelques Ko au lieu de dizaines de Mo ; pagination des grandes listes, robustesse réseau (retries, websocket stabilisée, garde 401 à l'authentification) et contrôle CI (`ruff` + tests) à chaque push.
+- **Cache des listes en base SQLite + ETag** — la navigation consomme quelques Ko au lieu de dizaines de Mo ; pagination des grandes listes, robustesse réseau (retries, websocket stabilisée, garde 401 à l'authentification) et contrôle automatique du code (`ruff`) à chaque push.
 
 </details>
 

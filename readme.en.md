@@ -33,21 +33,36 @@ Kodi add-on to browse and play the media library of an **[Emby](https://emby.med
 
 ## Changelog
 
-### 1.22 · current version
+<details open>
+<summary><b>1.22</b> · current version — playlists, automatic tracks, next movie in a collection, resume</summary>
 
 **Playback**
 
 - **Automatic tracks for reduced playback** — when the video is transcoded (connection or hardware), audio and subtitles are picked from your languages, with the same rules as direct playback. Setting *Playback → Audio and subtitles → Tracks of a reduced playback*: *Automatic, from my languages* or *Ask me*.
 - **Track menu in the right-click style** — the automatic choice is already selected and marked *AUTO*; Back keeps it.
 - **Automatic quality diagnostics** — the Kodi log shows, for each playback, the video, the bitrate limit and the server's decision; a notification warns when the server transcodes too slowly.
+- **Resume at the stop point** — a resumed movie starts directly where it stopped; resuming a reduced playback is more reliable, and the resume point is no longer lost when playback fails.
+- **YouTube trailers** — played by the Wtube add-on.
+
+**Up next**
+
+- **Next movie in a collection** — the chain stays in the first movie's collection, always in the saga's release order (or by title), and stops after the last movie; Kodi's repeat no longer restarts the movie at the end.
+- **Playlists** — an item started from a playlist is followed by the next one in the playlist, up to the last. Setting *Skips and up next → Playlists*: *Do nothing*, *Offer the next one, then play it* or *Play the next one without asking*.
 
 **Lists**
 
+- **Playlists** — visible from the libraries as well as from a skin shortcut, in their creation order, with the rating and watched status of each movie or episode; *Play all* and shuffle work on them. The selection comes back to the last item played, or to the next one if it was played to the end.
 - **Hide watched collections** — option *Lists and sorting → Content → Hide watched collections in widgets*.
+- **Episode order** — a series that opens directly on its episodes (from a widget, for instance) follows the *Seasons and episodes* sort like the others.
 
 **Fixes**
 
 - Kodi no longer freezes when coming back from a movie started from a search: results come back without reopening the keyboard, and Back no longer leads to the file browser.
+- **Random movie** — the movie being played is stopped before the draw; Kodi no longer freezes if that movie ended while the card was open.
+- **« Skip » button** — disappears as soon as the movie stops.
+- **Real-time connection** — follows the server certificate verification setting.
+
+</details>
 
 <details>
 <summary><b>1.21</b> · random movie, Skip button, new icon, coming back from a movie</summary>
@@ -78,7 +93,7 @@ Kodi add-on to browse and play the media library of an **[Emby](https://emby.med
 - **Forced subtitles** — shown automatically in your language (foreign dialogue, signs).
 - **Sorting and views** — a default sort for each kind of list, a « Collections - Recently added » widget, and the chosen view (list, posters, thumbnails…) kept for each category.
 - **Simplified settings** — sub-settings shown only when relevant, duplicates merged; more reliable automatic quality.
-- **SQLite list cache + ETag** — browsing costs a few KB instead of tens of MB; large list pagination, network robustness (retries, stabilized websocket, 401 authentication guard) and CI checks (`ruff` + tests) on every push.
+- **SQLite list cache + ETag** — browsing costs a few KB instead of tens of MB; large list pagination, network robustness (retries, stabilized websocket, 401 authentication guard) and an automatic code check (`ruff`) on every push.
 
 </details>
 
