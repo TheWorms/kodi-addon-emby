@@ -41,6 +41,10 @@ class GuiItem:
     sort_index: tuple = (0, 0)
     sort_added: str = ""
     sort_rating: float = 0.0
+    # v1.22.11 : curseur d'une liste de lecture (dernier element lu)
+    item_id: str = ""
+    last_played: str = ""
+    resumable: bool = False
 
     def as_tuple(self) -> tuple[str, xbmcgui.ListItem, bool]:
         """Returns the item as a tuple for compatibility with xbmcplugin.addDirectoryItems."""
@@ -207,6 +211,7 @@ class ItemDetails:
 
     favorite: str = "false"
     overlay: str = "0"
+    last_played: str = ""
 
     name_format: str = ""
     mode: str = ""
@@ -585,6 +590,9 @@ def extract_item_info(
         item_details.overlay = "7"
         item_details.play_count = 0
 
+    # v1.22.11 : date de la derniere lecture (absente si jamais lu)
+    item_details.last_played = str(user_data.get("LastPlayedDate") or "")
+
     if user_data["IsFavorite"] is True:
         item_details.overlay = "5"
         item_details.favorite = "true"
@@ -957,6 +965,9 @@ def add_gui_item(
         sort_name=item_details.sort_name or item_details.name or "",
         sort_added=item_details.date_added or "",
         sort_rating=item_details.community_rating or 0.0,
+        item_id=item_details.id or "",
+        last_played=item_details.last_played or "",
+        resumable=(item_details.resume_time or 0) > 0,
         sort_index=(
             item_details.season_sort_number or item_details.season_number or 0,
             item_details.episode_sort_number or item_details.episode_number or 0,

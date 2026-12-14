@@ -32,6 +32,8 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
+from .kodi_utils import HomeWindow
+from .playlists import FOCUS_PROPERTY, pick_display_index, playlist_id_from_folder
 from .simple_logging import SimpleLogging
 from .translation import string_load
 
@@ -200,11 +202,18 @@ class ViewMonitor(threading.Thread):
     SETTLE_SECONDS = 2.0
     MAX_ATTEMPTS = 6
 
+    FOCUS_ATTEMPTS = 5
+    _focus_done: float | None = None
+    _focus_attempts = 0
+
     def __init__(self) -> None:
         threading.Thread.__init__(self, daemon=True)
         self.stop_thread = False
         self.store = ViewStore()
         self._warned_skin = False
+        # v1.22.11 : derniere demande de curseur traitee (liste de lecture)
+        self._focus_done: float | None = None
+        self._focus_attempts = 0
 
     def stop_monitor(self) -> None:
         self.stop_thread = True
@@ -261,7 +270,11 @@ class ViewMonitor(threading.Thread):
                         self._apply(target)
                         if attempts == self.MAX_ATTEMPTS:
                             self._warn_if_skin_forces(target)
+                        continue
+                    self._playlist_focus(path, target)
                     continue
+
+                self._playlist_focus(path, target)
 
                 # liste stable : detection d'un changement de vue par l'utilisateur
                 focus_id = xbmcgui.Window(VIDEO_WINDOW_ID).getFocusId()
@@ -279,6 +292,58 @@ class ViewMonitor(threading.Thread):
                 log.error("ViewMonitor : {0}", err)
 
         log.debug("ViewMonitor arrete")
+
+    def _playlist_focus(self, path: str, view_hint: str | None) -> None:
+        """v1.22.11 : selectionne l'element demande par le plugin dans le
+        contenu d'une liste de lecture (dernier element lu, ou le suivant).
+
+        Chaque demande (horodatee) n'est appliquee qu'une fois : ensuite, la
+        selection reste a l'utilisateur. Une nouvelle demande arrive quand la
+        liste est rechargee, en particulier au retour d'une lecture. Une
+        erreur ici ne doit pas gener la memorisation des vues.
+        """
+        try:
+            self._apply_playlist_focus(path, view_hint)
+        except Exception as err:
+            log.error("Liste de lecture : curseur impossible ({0})", err)
+
+    def _apply_playlist_focus(self, path: str, view_hint: str | None) -> None:
+        raw = HomeWindow().get_property(FOCUS_PROPERTY)
+        if not raw or not isinstance(raw, str):
+            return
+        try:
+            request = json.loads(raw)
+        except ValueError:
+            return
+        stamp = request.get("stamp")
+        if stamp == self._focus_done:
+            return
+        if playlist_id_from_folder(path) != request.get("playlist_id"):
+            return
+        focus_id = xbmcgui.Window(VIDEO_WINDOW_ID).getFocusId()
+        view_id = str(focus_id) if is_view_id(focus_id) else view_hint
+        if not view_id:
+            return
+        item_id = str(request.get("item_id") or "")
+        count = int(xbmc.getInfoLabel("Container.NumItems") or 0)
+        paths = [
+            xbmc.getInfoLabel("Container(%s).ListItemAbsolute(%d).FileNameAndPath" % (view_id, i))
+            for i in range(count + 1)
+        ]
+        index = pick_display_index(paths, item_id, int(request.get("position") or 0))
+        selected = xbmc.getInfoLabel("Container(%s).ListItem.FileNameAndPath" % view_id)
+        if index is None or ("item_id=" + item_id) in selected:
+            self._focus_done = stamp
+            self._focus_attempts = 0
+            return
+        if self._focus_attempts >= self.FOCUS_ATTEMPTS:
+            log.info("Liste de lecture : curseur non place apres {0} essais", self.FOCUS_ATTEMPTS)
+            self._focus_done = stamp
+            self._focus_attempts = 0
+            return
+        self._focus_attempts += 1
+        xbmc.executebuiltin("SetFocus(%s,%d,absolute)" % (view_id, index))
+        log.debug("Liste de lecture : curseur sur le rang {0} de la vue {1}", index, view_id)
 
     def _warn_if_skin_forces(self, target: str) -> None:
         log.info("Vue {0} non appliquee apres {1} essais", target, self.MAX_ATTEMPTS)

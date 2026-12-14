@@ -213,3 +213,54 @@ def playlist_content_type(detected_type: str | None) -> str:
     statut vu) ; une liste d'episodes, de clips ou de musique garde son type.
     """
     return _CONTENT_BY_TYPE.get(str(detected_type or ""), "movies")
+
+
+# v1.22.11 : curseur du contenu d'une liste de lecture. Le plugin calcule
+# l'element a selectionner (FOCUS_PROPERTY, JSON) ; le moniteur des vues du
+# service le selectionne une fois la liste affichee (et apres son
+# rafraichissement au retour d'une lecture).
+FOCUS_PROPERTY = "embycon_playlist_focus"
+
+
+def focus_position(entries: list) -> int | None:
+    """Element a selectionner : entries = [(id, vu, en_cours, derniere_lecture)].
+
+    - element lu le plus recemment, arrete en cours : lui ;
+    - lu jusqu'au bout : le suivant (lui s'il est le dernier) ;
+    - aucun element lu : None (Kodi garde sa selection).
+    """
+    latest = -1
+    latest_date = ""
+    for index, entry in enumerate(entries):
+        date = entry[3] or ""
+        if date and date > latest_date:
+            latest, latest_date = index, date
+    if latest < 0:
+        return None
+    _, played, resumable, _ = entries[latest]
+    if played and not resumable and latest + 1 < len(entries):
+        return latest + 1
+    return latest
+
+
+def playlist_id_from_folder(folder_path: str) -> str | None:
+    """Liste de lecture affichee par un dossier EmbyCon (Container.FolderPath)."""
+    params = urllib.parse.parse_qs(urllib.parse.urlparse(folder_path or "").query)
+    if (params.get("media_type") or [""])[0].lower() != "playlist":
+        return None
+    return playlist_id_from_url((params.get("url") or [""])[0])
+
+
+def item_id_from_path(path: str) -> str | None:
+    """Element Emby d'un chemin d'element EmbyCon (?item_id=...&mode=PLAY)."""
+    params = urllib.parse.parse_qs(urllib.parse.urlparse(path or "").query)
+    return (params.get("item_id") or [None])[0]
+
+
+def pick_display_index(paths: list, item_id: str, position: int) -> int | None:
+    """Rang affiche de l'element (un « .. » peut preceder la liste) ; s'il y
+    figure plusieurs fois, l'occurrence la plus proche de sa position."""
+    matches = [i for i, path in enumerate(paths) if item_id_from_path(path) == item_id]
+    if not matches:
+        return None
+    return min(matches, key=lambda i: min(abs(i - position), abs(i - position - 1)))

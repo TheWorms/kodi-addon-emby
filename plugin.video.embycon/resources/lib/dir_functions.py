@@ -10,6 +10,8 @@ import urllib.parse
 import sys
 import re
 import base64
+import json
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -49,6 +51,9 @@ from .playlists import (
     keep_folder,
     library_id_from_url,
     playlist_content_type,
+    FOCUS_PROPERTY,
+    focus_position,
+    playlist_id_from_url,
     playlist_items_url,
     playlists_library_id,
     playlists_list_url,
@@ -314,6 +319,11 @@ def get_content(url: str, params: dict[str, str]) -> int:
         if context == "BoxSets":
             freeze_order_for_skin(dir_items)
 
+    # v1.22.11 : contenu d'une liste de lecture -> curseur sur le dernier
+    # element lu (ou le suivant s'il a ete lu jusqu'au bout)
+    if media_type == "playlist":
+        _request_playlist_focus(url, dir_items)
+
     detected_type = result.detected_type
     total_records = result.total_records
 
@@ -432,6 +442,35 @@ def get_content(url: str, params: dict[str, str]) -> int:
         progress.close()
 
     return len(dir_items)
+
+
+def _request_playlist_focus(url: str, dir_items: list) -> None:
+    """v1.22.11 : publie l'element a selectionner (voir playlists.FOCUS_PROPERTY)."""
+    home_window = HomeWindow()
+    playlist_id = playlist_id_from_url(url)
+    entries = [
+        (gi.item_id, gi.play_count > 0, gi.resumable, gi.last_played) for gi in dir_items
+    ]
+    position = focus_position(entries)
+    if not playlist_id or position is None:
+        home_window.clear_property(FOCUS_PROPERTY)
+        return
+    home_window.set_property(
+        FOCUS_PROPERTY,
+        json.dumps(
+            {
+                "playlist_id": playlist_id,
+                "item_id": entries[position][0],
+                "position": position,
+                "stamp": time.time(),
+            }
+        ),
+    )
+    log.info(
+        "Liste de lecture : curseur sur l'element {0}/{1}",
+        position + 1,
+        len(entries),
+    )
 
 
 def _resolve_playlists_url(url: str) -> str:
