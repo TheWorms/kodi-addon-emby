@@ -1,10 +1,18 @@
 name: Release
 
 # Crée la release GitHub quand un tag vX.Y.Z est poussé (release-addon.sh
-# pousse ce tag) : zip installable de l'addon + notes générées.
+# pousse ce tag) : zip installable de l'addon et notes reprises du <news>
+# d'addon.xml (versions publiées depuis le tag précédent).
+# Lancement à la main (onglet Actions, ou gh workflow run) pour refaire la
+# release d'un tag existant : zip remplacé, notes réécrites.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag dont il faut refaire la release (ex. v1.22.11)"
+        required: true
 
 permissions:
   contents: write
@@ -15,26 +23,39 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - name: Récupérer le dépôt
+      - name: Récupérer le dépôt (historique et tags)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Vérifier que le tag correspond à addon.xml
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -q "version=\"$version\"" plugin.video.embycon/addon.xml || {
-            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version d'addon.xml"
+          git show "$TAG:plugin.video.embycon/addon.xml" > "$RUNNER_TEMP/addon.xml"
+          grep -q "version=\"${TAG#v}\"" "$RUNNER_TEMP/addon.xml" || {
+            echo "Le tag $TAG ne correspond pas à la version d'addon.xml"
             exit 1
           }
 
       - name: Construire le zip installable
-        run: git archive --format=zip -o "plugin.video.embycon-${GITHUB_REF_NAME#v}.zip" HEAD plugin.video.embycon
+        run: git archive --format=zip -o "plugin.video.embycon-${TAG#v}.zip" "$TAG" plugin.video.embycon
 
-      - name: Créer la release (ou y ajouter le zip si elle existe déjà)
+      - name: Rédiger les notes depuis addon.xml
         run: |
-          zip="plugin.video.embycon-${GITHUB_REF_NAME#v}.zip"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+          python3 .github/scripts/release_notes.py "$TAG" "$RUNNER_TEMP/addon.xml" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Créer la release, ou la mettre à jour
+        run: |
+          zip="plugin.video.embycon-${TAG#v}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --clobber
+            # notes réécrites seulement sur demande (lancement à la main) :
+            # une release faite par MAKE_RELEASE=1 garde les siennes
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            fi
           else
-            gh release create "$GITHUB_REF_NAME" "$zip" --title "$GITHUB_REF_NAME" --generate-notes
+            gh release create "$TAG" "$zip" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi
