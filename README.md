@@ -104,10 +104,7 @@ Extension Kodi pour parcourir et lire la médiathèque d'un serveur **[Emby](htt
 ### Via le dépôt TheWorms (mises à jour automatiques)
 
 1. Dans Kodi : **Paramètres → Système → Modules complémentaires** et activez **Sources inconnues**.
-2. Installez le dépôt TheWorms depuis cette URL (Explorateur de fichiers → *Ajouter une source*, ou installation directe du zip) :
-   ```
-   https://raw.githubusercontent.com/TheWorms/kodi-repo/main/zips/repository.theworms/repository.theworms.zip
-   ```
+2. Téléchargez le dépôt TheWorms [ICI](https://raw.githubusercontent.com/TheWorms/kodi-repo/main/zips/repository.theworms/repository.theworms.zip), puis dans Kodi : **Modules → Installer depuis un fichier zip** et choisissez le fichier téléchargé.
 3. **Modules → Installer depuis un dépôt → TheWorms Repository → Extensions vidéo → EmbyCon**.
 
 ---

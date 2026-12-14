@@ -104,10 +104,7 @@ Kodi add-on to browse and play the media library of an **[Emby](https://emby.med
 ### Via the TheWorms repository (automatic updates)
 
 1. In Kodi: **Settings → System → Add-ons** and enable **Unknown sources**.
-2. Install the TheWorms repository from this URL (File manager → *Add source*, or install the zip directly):
-   ```
-   https://raw.githubusercontent.com/TheWorms/kodi-repo/main/zips/repository.theworms/repository.theworms.zip
-   ```
+2. Download the TheWorms repository [HERE](https://raw.githubusercontent.com/TheWorms/kodi-repo/main/zips/repository.theworms/repository.theworms.zip), then in Kodi: **Add-ons → Install from zip file** and pick the downloaded file.
 3. **Add-ons → Install from repository → TheWorms Repository → Video add-ons → EmbyCon**.
 
 ---
